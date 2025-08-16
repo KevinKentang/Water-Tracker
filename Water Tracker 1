@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AquaBuddy — Kevin Pro (with Drive sync & A340-600)</title>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+:root{
+  --bg:#071229; --card:linear-gradient(180deg,#071827,#06131d);
+  --muted:#9fb0c9; --accent1:#67e8f9; --accent2:#7ef0c5; --good:#9eff86; --warn:#ffd166; --danger:#ff7a7a;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,#031926,#072033);color:#e6f5ff;padding:14px}
+.wrap{max-width:1100px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:46px;height:46px;border-radius:10px;background:linear-gradient(180deg,var(--accent1),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:700;color:#042}
+h1{margin:0;font-size:20px}
+.muted{color:var(--muted);font-size:13px}
+
+/* layout */
+main{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:980px){ main{grid-template-columns:380px 1fr} }
+
+.card{background:var(--card);border-radius:12px;padding:14px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 10px 30px rgba(2,6,23,.6)}
+.center{text-align:center}
+.goalBig{font-size:16px;font-weight:700}
+.bignum{font-size:28px;font-weight:800;margin-top:6px}
+.small{font-size:13px;color:var(--muted)}
+.progressWrap{height:16px;background:rgba(255,255,255,0.02);border-radius:999px;overflow:hidden;margin-top:8px;border:1px solid rgba(255,255,255,0.03)}
+.bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent1),var(--accent2))}
+
+/* inputs & buttons */
+.row{display:flex;gap:8px;align-items:center}
+input,select{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:8px;color:inherit}
+.btn{background:#071826;border:1px solid rgba(255,255,255,0.03);padding:9px 12px;border-radius:10px;color:var(--accent1);cursor:pointer}
+.btn-ghost{background:transparent;border:1px dashed rgba(255,255,255,0.04);color:var(--muted)}
+.btn-accent{background:linear-gradient(90deg,var(--accent1),var(--accent2));color:#022;font-weight:700}
+
+/* quick buttons */
+.quickRow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);cursor:pointer;color:var(--muted)}
+
+/* visuals */
+.visualWrap{display:flex;flex-direction:column;gap:12px}
+.svgWrap{width:220px;height:360px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));border-radius:12px;display:flex;align-items:center;justify-content:center;padding:10px}
+.controlsGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tabs{display:flex;gap:8px}
+.tab{padding:8px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:var(--muted);cursor:pointer}
+.tab.active{background:#062435;color:var(--accent1)}
+.statsGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.stat{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;text-align:center}
+.stat .num{font-weight:800}
+
+/* small */
+.smallMuted{font-size:12px;color:var(--muted)}
+.footerTiny{font-size:12px;color:var(--muted);margin-top:8px}
+
+/* confetti */
+.confetti{position:fixed;left:50%;top:10%;transform:translateX(-50%);pointer-events:none;z-index:999;display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">💧</div>
+      <div>
+        <h1>AquaBuddy — Kevin Edition</h1>
+        <div class="muted">Hydration tracker — local + optional Google Drive sync</div>
+      </div>
+    </div>
+
+    <div style="text-align:right">
+      <div class="smallMuted">Container</div>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <button class="btn" id="btnWine">Wine bottle</button>
+        <button class="btn" id="btnWater">Water bottle</button>
+        <button class="btn" id="btnPlane">A340‑600</button>
+        <button class="btn" id="btnCar">Car</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT: profile, add, quick actions -->
+    <section class="card">
+      <div class="center">
+        <div class="goalBig">Goal</div>
+        <div class="bignum" id="goalDisplay">— ml</div>
+        <div class="smallMuted">Drank so far</div>
+        <div class="bignum" id="drankDisplay">0 ml</div>
+        <div class="progressWrap"><div class="bar" id="progBar" style="width:0%"></div></div>
+      </div>
+
+      <hr style="border:none;height:1px;background:rgba(255,255,255,0.02);margin:12px 0">
+
+      <!-- profile -->
+      <div>
+        <div class="row">
+          <div style="flex:1">
+            <div class="smallMuted">Weight (kg)</div>
+            <input id="inpWeight" type="number" placeholder="e.g. 68">
+          </div>
+          <div style="width:100px">
+            <div class="smallMuted">Age</div>
+            <input id="inpAge" type="number" placeholder="e.g. 26">
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:8px">
+          <div style="flex:1">
+            <div class="smallMuted">Gender</div>
+            <select id="inpGender">
+              <option value="unspecified">Unspecified</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </select>
+          </div>
+          <div style="width:160px">
+            <div class="smallMuted">Activity</div>
+            <select id="inpActivity">
+              <option value="none">Sedentary</option>
+              <option value="light">Light</option>
+              <option value="moderate">Moderate</option>
+              <option value="heavy">Heavy</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:8px">
+          <div class="smallMuted">Manual daily goal (ml) — leave blank for auto</div>
+          <input id="inpManualGoal" placeholder="e.g. 2500">
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn-accent btn" id="saveProfileBtn">Save Profile</button>
+          <button class="btn btn-ghost" id="resetDataBtn">Clear Data</button>
+        </div>
+
+        <div class="footerTiny">Goal = weight×35ml or guideline (3700ml male / 2700ml female) + activity adjust. Not medical advice.</div>
+      </div>
+
+      <hr style="border:none;height:1px;background:rgba(255,255,255,0.02);margin:12px 0">
+
+      <!-- add drink -->
+      <div>
+        <div class="row">
+          <div style="flex:1">
+            <div class="smallMuted">Drink type</div>
+            <select id="drinkSelect"></select>
+          </div>
+          <div style="width:120px">
+            <div class="smallMuted">Amount (ml)</div>
+            <input id="amountInput" type="number" placeholder="ml">
+          </div>
+        </div>
+
+        <div style="margin-top:8px" class="row">
+          <input id="amountRange" type="range" min="10" max="1500" value="250" style="flex:1">
+          <div style="width:86px;text-align:right;color:var(--muted)" id="rangeVal">250 ml</div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn-accent btn" id="addBtn">Add Drink</button>
+          <button class="btn btn-ghost" id="undoBtn">Undo</button>
+          <button class="btn btn-ghost" id="exportBtn">Export</button>
+          <label class="btn btn-ghost" style="cursor:pointer"><input id="importFile" type="file" accept="application/json" style="display:none">Import</label>
+        </div>
+
+        <div class="quickRow" id="quickButtons"></div>
+        <div class="footerTiny">Quick-add buttons for your most-used drinks.</div>
+      </div>
+
+      <hr style="border:none;height:1px;background:rgba(255,255,255,0.02);margin:12px 0">
+
+      <!-- Drive sync -->
+      <div>
+        <div class="smallMuted">Cloud Sync (Google Drive)</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" id="authBtn">Sign in to Drive</button>
+          <button class="btn" id="saveDriveBtn">Save to Drive</button>
+          <button class="btn" id="loadDriveBtn">Load from Drive</button>
+        </div>
+        <div class="footerTiny">Requires Google API keys (see instructions). Drive sync uses a single file named <code>aquabuddy_backup.json</code> in your Drive.</div>
+      </div>
+    </section>
+
+    <!-- RIGHT: visuals + charts -->
+    <section class="visualWrap">
+      <div class="card" style="display:flex;gap:12px;align-items:flex-start">
+        <div class="svgWrap" id="svgWrap" aria-hidden="true"></div>
+
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div class="smallMuted">View</div>
+              <div class="tabs" id="rangeTabs" style="margin-top:8px">
+                <button class="tab active" data-range="7">7d</button>
+                <button class="tab" data-range="30">30d</button>
+                <button class="tab" data-range="90">90d</button>
+                <button class="tab" data-range="365">Year</button>
+              </div>
+            </div>
+            <div style="text-align:right">
+              <div class="smallMuted">Streak</div>
+              <div id="streakVal" style="font-weight:800">0</div>
+            </div>
+          </div>
+
+          <div style="margin-top:10px">
+            <canvas id="historyChart" height="160"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div class="smallMuted">Statistics</div>
+          <div class="smallMuted">Avg window: <strong id="avgWindow">7d</strong></div>
+        </div>
+
+        <div class="statsGrid">
+          <div class="stat"><div class="smallMuted">Average/day</div><div class="num" id="avgDay">—</div></div>
+          <div class="stat"><div class="smallMuted">7‑day moving avg</div><div class="num" id="mov7">—</div></div>
+          <div class="stat"><div class="smallMuted">Best day</div><div class="num" id="bestDay">—</div></div>
+          <div class="stat"><div class="smallMuted">Goal completion</div><div class="num" id="goalPerc">—</div></div>
+        </div>
+
+        <div style="margin-top:10px">
+          <canvas id="pieChart" height="120"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<canvas id="confetti" class="confetti" width="480" height="180"></canvas>
+
+<script>
+/* ---------------------------
+  AquaBuddy Pro — All-in-one
+  - Local storage key: 'ab_state_v1'
+  - Optional Google Drive sync (client must insert CLIENT_ID & API_KEY)
+----------------------------*/
+
+// ---------- === CONFIG: Paste your Google keys here if you want Drive sync ===
+const CLIENT_ID = "YOUR_CLIENT_ID.apps.googleusercontent.com"; // <-- replace
+const API_KEY = "YOUR_API_KEY"; // <-- replace
+const DISCOVERY_DOCS = ["https://www.googleapis.com/discovery/v1/apis/drive/v3/rest"];
+const SCOPES = "https://www.googleapis.com/auth/drive.file";
+
+// ---------- Utilities ----------
+const uid = () => Math.random().toString(36).slice(2,9);
+const todayKey = (d=new Date()) => d.toISOString().slice(0,10);
+const parseJSON = (s, fallback) => { try { return JSON.parse(s); } catch(e){ return fallback; } };
+
+// ---------- Drinks catalog (includes green tea & other teas) ----------
+const DRINKS = [
+  { id:'water', name:'Water', factor:1.00, quick:[200,250,500] },
+  { id:'green_tea', name:'Green Tea', factor:0.95, quick:[150,250] },
+  { id:'other_tea', name:'Other Tea', factor:0.92, quick:[150,250] },
+  { id:'coffee', name:'Coffee', factor:0.85, quick:[100,200] },
+  { id:'beer', name:'Beer', factor:0.7, quick:[200,330] },
+  { id:'wine', name:'Wine', factor:0.6, quick:[120,150] },
+  { id:'juice', name:'Juice', factor:0.9, quick:[150,250] },
+  { id:'soda', name:'Soda', factor:0.85, quick:[150,330] },
+  { id:'sports', name:'Sports Drink', factor:1.00, quick:[250,500] },
+  { id:'alcohol', name:'Other Alcohol', factor:0.6, quick:[150,200] },
+  { id:'custom', name:'Custom', factor:1.0, quick:[100,200] }
+];
+
+// ---------- State ----------
+let STATE = {
+  profile: { weightKg:null, age:null, gender:'unspecified', activity:'none', manualGoal:null },
+  entries: [], // {id,ts,ml,type,factor}
+  ui: { container:'wine', chartRange:7, unit:'ml' },
+  undoStack: []
+};
+
+// storage
+const STORAGE_KEY = 'ab_state_v1';
+function loadState(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) Object.assign(STATE, parseJSON(raw, {}));
+  STATE.profile = STATE.profile || { weightKg:null, age:null, gender:'unspecified', activity:'none', manualGoal:null };
+  STATE.entries = STATE.entries || [];
+  STATE.ui = STATE.ui || { container:'wine', chartRange:7, unit:'ml' };
+  STATE.undoStack = STATE.undoStack || [];
+}
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); }
+
+// ---------- Goal calculation ----------
+function autoGoalMl(){
+  const p = STATE.profile;
+  const weight = p.weightKg;
+  const byWeight = weight ? weight * 35 : null;
+  const guideline = (p.gender==='male') ? 3700 : (p.gender==='female' ? 2700 : 3000);
+  const base = Math.max(byWeight||0, guideline);
+  const add = p.activity === 'light' ? 500 : p.activity==='moderate' ? 1000 : p.activity==='heavy' ? 1500 : 0;
+  return Math.round((base||3000) + add);
+}
+function currentGoal(){ return (STATE.profile.manualGoal && Number(STATE.profile.manualGoal) >= 250) ? Number(STATE.profile.manualGoal) : autoGoalMl(); }
+
+// ---------- Entries helpers ----------
+function totalTodayMl(dateKey = todayKey()){
+  return STATE.entries.filter(e => e.ts.slice(0,10) === dateKey)
+                      .reduce((s,e) => s + Math.round(e.ml * (e.factor||1)), 0);
+}
+function aggregateByDay(days){
+  const out = []; const now = new Date();
+  for (let i=days-1;i>=0;i--){
+    const d = new Date(now); d.setDate(now.getDate()-i);
+    const key = todayKey(d);
+    const entries = STATE.entries.filter(e => e.ts.slice(0,10) === key);
+    const total = entries.reduce((s,e) => s + Math.round(e.ml * (e.factor||1)), 0);
+    const breakdown = {};
+    entries.forEach(e => { breakdown[e.type] = (breakdown[e.type]||0) + Math.round(e.ml * (e.factor||1)); });
+    out.push({ date:key, total, breakdown });
+  }
+  return out;
+}
+function addEntryRaw(ml,type){
+  const drink = DRINKS.find(d=>d.id===type) || DRINKS[0];
+  const entry = { id: uid(), ts: new Date().toISOString(), ml: Math.round(Number(ml)), type: drink.id, factor: drink.factor };
+  STATE.entries.push(entry);
+  STATE.undoStack.push({ action:'add', entry });
+  saveState(); renderAll(); maybeCelebrate();
+}
+function undo(){
+  const a = STATE.undoStack.pop(); if (!a) return;
+  if (a.action==='add') STATE.entries = STATE.entries.filter(e => e.id !== a.entry.id);
+  else if (a.action==='delete') STATE.entries.push(a.entry);
+  saveState(); renderAll();
+}
+function clearAll(){
+  if (!confirm('Delete all local data?')) return;
+  STATE = { profile:{ weightKg:null, age:null, gender:'unspecified', activity:'none', manualGoal:null }, entries:[], ui:{ container:'wine', chartRange:7, unit:'ml' }, undoStack:[] };
+  saveState(); renderAll();
+}
+
+// ---------- UI populate ----------
+function populateDrinks(){
+  const sel = document.getElementById('drinkSelect'); sel.innerHTML='';
+  DRINKS.forEach(d => {
+    const opt = document.createElement('option'); opt.value=d.id; opt.textContent=d.name;
+    sel.appendChild(opt);
+  });
+  const quickArea = document.getElementById('quickButtons'); quickArea.innerHTML='';
+  DRINKS.slice(0,6).forEach(d=>{
+    d.quick.forEach(q=>{
+      const b = document.createElement('button'); b.className='chip'; b.textContent = `${d.name} +${q}ml`;
+      b.onclick = ()=> addEntryRaw(q, d.id);
+      quickArea.appendChild(b);
+    });
+  });
+}
+
+// ---------- SVG containers ----------
+function svgWine(levelPercent){
+  return `
+  <svg viewBox="0 0 200 500" width="200" height="400" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <clipPath id="bClipa"><rect x="36" y="100" width="128" height="380" rx="36"/></clipPath>
+      <linearGradient id="wineGrad" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0%" stop-color="#ff8b93"/><stop offset="100%" stop-color="#8b0000"/>
+      </linearGradient>
+    </defs>
+    <rect x="86" y="10" width="28" height="80" rx="6" fill="#4a2a2a"/>
+    <rect x="82" y="88" width="36" height="12" rx="3" fill="#2b1b1b"/>
+    <g clip-path="url(#bClipa)">
+      <rect x="36" y="100" width="128" height="380" rx="36" fill="#1b1b1f"/>
+      <rect x="36" y="${500 - (levelPercent/100)*380}" width="128" height="${(levelPercent/100)*380}" fill="url(#wineGrad)"/>
+    </g>
+    <path d="M60 120 Q 90 60 110 120" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="6" stroke-linecap="round"/>
+  </svg>`;
+}
+function svgWater(levelPercent){
+  return `
+  <svg viewBox="0 0 200 500" width="200" height="400" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <clipPath id="wClip"><rect x="36" y="100" width="128" height="380" rx="24"/></clipPath>
+      <linearGradient id="waterGrad" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0%" stop-color="#9ef0ff"/><stop offset="100%" stop-color="#67e8f9"/>
+      </linearGradient>
+    </defs>
+    <rect x="60" y="20" width="80" height="60" rx="10" fill="#24445a"/>
+    <g clip-path="url(#wClip)">
+      <rect x="36" y="100" width="128" height="380" rx="24" fill="#0b1220"/>
+      <rect x="36" y="${500 - (levelPercent/100)*380}" width="128" height="${(levelPercent/100)*380}" fill="url(#waterGrad)"/>
+    </g>
+  </svg>`;
+}
+function svgPlane(levelPercent){
+  // A340-600 simplified silhouette filling with water
+  return `
+  <svg viewBox="0 0 600 220" width="420" height="160" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="planeGrad" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#9ef0ff"/><stop offset="100%" stop-color="#67e8f9"/></linearGradient></defs>
+    <rect x="20" y="60" width="540" height="80" rx="40" fill="#0b1220" stroke="#1b2b3b"/>
+    <rect x="20" y="${140 - (levelPercent/100)*80}" width="540" height="${(levelPercent/100)*80}" rx="40" fill="url(#planeGrad)"/>
+    <!-- simplified A340-600 tail / wings -->
+    <polygon points="540,60 580,80 540,100" fill="#0b1220"/>
+  </svg>`;
+}
+function svgCar(levelPercent){
+  return `
+  <svg viewBox="0 0 420 240" width="420" height="160" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="carGrad" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#9ef0ff"/><stop offset="100%" stop-color="#67e8f9"/></linearGradient></defs>
+    <rect x="20" y="36" width="380" height="120" rx="20" fill="#0b1220" stroke="#1b2b3b"/>
+    <rect x="20" y="${156 - (levelPercent/100)*80}" width="380" height="${(levelPercent/100)*80}" rx="12" fill="url(#carGrad)"/>
+    <circle cx="90" cy="170" r="16" fill="#222" />
+    <circle cx="330" cy="170" r="16" fill="#222" />
+  </svg>`;
+}
+function renderContainer(){
+  const wrap = document.getElementById('svgWrap');
+  const total = totalTodayMl();
+  const goal = currentGoal();
+  const pct = Math.min(100, Math.round((total / (goal||1)) * 100));
+  let svg = '';
+  switch(STATE.ui.container){
+    case 'wine': svg = svgWine(pct); break;
+    case 'water': svg = svgWater(pct); break;
+    case 'plane': svg = svgPlane(pct); break;
+    case 'car': svg = svgCar(pct); break;
+    default: svg = svgWine(pct);
+  }
+  wrap.innerHTML = svg;
+}
+
+// ---------- Charts ----------
+let historyChart = null, pieChart = null;
+function renderCharts(){
+  const range = STATE.ui.chartRange || 7;
+  const days = aggregateByDay(range);
+  const labels = days.map(d => new Date(d.date).toLocaleDateString(undefined,{month:'short',day:'numeric'}));
+  const data = days.map(d=>d.total);
+  const ctx = document.getElementById('historyChart').getContext('2d');
+  if (historyChart) historyChart.destroy();
+  const mavg = movingAvg(data,7);
+  historyChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels,
+      datasets:[
+        { label:'Daily (ml)', data, backgroundColor: data.map(v => v >= currentGoal() ? 'rgba(158,255,134,0.9)' : 'rgba(103,232,249,0.85)') },
+        { label:'7d avg', data: mavg, type:'line', borderColor:'#ffd166', backgroundColor:'transparent', tension:0.35, borderWidth:2, pointRadius:0 }
+      ]
+    },
+    options:{responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}
+  });
+
+  // pie breakdown
+  const breakdown = {};
+  days.forEach(d => Object.entries(d.breakdown).forEach(([k,v]) => breakdown[k] = (breakdown[k]||0) + v));
+  const pCtx = document.getElementById('pieChart').getContext('2d');
+  if (pieChart) pieChart.destroy();
+  const keys = Object.keys(breakdown);
+  pieChart = new Chart(pCtx, {
+    type:'pie',
+    data:{ labels: keys.map(k => (DRINKS.find(dd=>dd.id===k)||{}).name||k), datasets:[{ data: keys.map(k=>breakdown[k]), backgroundColor: keys.map((_,i)=>['#67e8f9','#7ef0c5','#ffd166','#9eff86','#ff7a7a','#b28cff'][i%6]) }]},
+    options:{plugins:{legend:{position:'bottom', labels:{color:'#cfefff'}}}}
+  });
+}
+function movingAvg(arr,win=7){ if (!arr.length) return []; const out=[]; for (let i=0;i<arr.length;i++){ let s=0,c=0; for (let j=Math.max(0,i-win+1); j<=i; j++){ s+=arr[j]; c++; } out.push(c? Math.round(s/c) : 0);} return out; }
+
+// ---------- Stats & header ----------
+function renderStats(){
+  const range = STATE.ui.chartRange || 7;
+  const days = aggregateByDay(range);
+  const totals = days.map(d=>d.total);
+  const avg = totals.length ? Math.round(totals.reduce((a,b)=>a+b,0)/totals.length) : 0;
+  const mov7 = movingAvg(totals,7); const mov7last = mov7[mov7.length-1]||0;
+  const best = totals.length ? Math.max(...totals) : 0;
+  const completed = totals.filter(v=>v >= currentGoal()).length;
+  const pct = totals.length ? Math.round((completed / totals.length) * 100) : 0;
+  document.getElementById('avgDay').textContent = avg + ' ml';
+  document.getElementById('mov7').textContent = mov7last + ' ml';
+  document.getElementById('bestDay').textContent = best + ' ml';
+  document.getElementById('goalPerc').textContent = pct + '%';
+  document.getElementById('avgWindow').textContent = range + 'd';
+}
+function calcStreak(){
+  // consecutive days meeting goal ending today
+  let s = 0;
+  for (let i=0;i<365;i++){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const total = aggregateByDay(i+1).slice(-1)[0].total;
+    if (total >= currentGoal()) s++; else break;
+  }
+  return s;
+}
+function renderHeader(){
+  document.getElementById('goalDisplay').textContent = currentGoal() + ' ml';
+  document.getElementById('drankDisplay').textContent = totalTodayMl() + ' ml';
+  const pct = Math.min(100, Math.round((totalTodayMl()/(currentGoal()||1))*100));
+  document.getElementById('progBar').style.width = pct + '%';
+  document.getElementById('streakVal').textContent = calcStreak();
+}
+
+// ---------- All render ----------
+function renderAll(){
+  saveState();
+  populateDrinks();
+  renderContainer();
+  renderHeader();
+  renderCharts();
+  renderStats();
+}
+
+// ---------- simple celebration confetti ----------
+function maybeCelebrate(){
+  if (totalTodayMl() >= currentGoal()){
+    const c = document.getElementById('confetti'); const ctx = c.getContext('2d');
+    c.style.display = 'block'; c.width = 480; c.height = 180;
+    let steps = 0;
+    const id = setInterval(()=>{
+      ctx.clearRect(0,0,c.width,c.height);
+      for (let i=0;i<80;i++){ ctx.fillStyle = ['#67e8f9','#7ef0c5','#ffd166','#9eff86','#ff7a7a'][i%5]; ctx.fillRect(Math.random()*c.width, Math.random()*c.height, 6, 6); }
+      steps++; if (steps>12){ clearInterval(id); c.style.display='none'; }
+    },80);
+  }
+}
+
+// ---------- UI events ----------
+document.getElementById('amountRange').addEventListener('input',e=>{ document.getElementById('rangeVal').textContent = e.target.value + ' ml'; document.getElementById('amountInput').value = e.target.value; });
+document.getElementById('amountInput').addEventListener('input',e=>{ document.getElementById('amountRange').value = e.target.value || 0; document.getElementById('rangeVal').textContent = (e.target.value||0) + ' ml'; });
+
+// add drink
+document.getElementById('addBtn').addEventListener('click',()=>{
+  const type = document.getElementById('drinkSelect').value; const raw = Number(document.getElementById('amountInput').value || document.getElementById('amountRange').value);
+  if (!raw || raw<=0) { alert('Enter an amount'); return; }
+  addEntryRaw(raw, type);
+});
+document.getElementById('undoBtn').addEventListener('click', ()=> undo());
+
+// profile save & reset
+document.getElementById('saveProfileBtn').addEventListener('click', ()=>{
+  const w = Number(document.getElementById('inpWeight').value) || null;
+  const a = Number(document.getElementById('inpAge').value) || null;
+  const g = document.getElementById('inpGender').value;
+  const act = document.getElementById('inpActivity').value;
+  const manual = Number(document.getElementById('inpManualGoal').value) || null;
+  STATE.profile = { weightKg: w, age: a, gender: g, activity: act, manualGoal: manual };
+  saveState(); renderAll(); alert('Profile saved ✅');
+});
+document.getElementById('resetDataBtn').addEventListener('click', ()=> { if (confirm('Clear local data?')) clearAll(); });
+
+// export / import
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(STATE,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = `aquabuddy-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+});
+document.getElementById('importFile').addEventListener('change', (ev)=>{
+  const f = ev.target.files[0]; if (!f) return;
+  const r = new FileReader(); r.onload = ()=> { try { const data = JSON.parse(r.result); if (!data) throw 'bad'; STATE = data; saveState(); renderAll(); alert('Import OK ✅'); } catch(e){ alert('Import failed ❌'); } }; r.readAsText(f);
+});
+
+// container buttons
+document.getElementById('btnWine').addEventListener('click', ()=> { STATE.ui.container='wine'; renderAll(); });
+document.getElementById('btnWater').addEventListener('click', ()=> { STATE.ui.container='water'; renderAll(); });
+document.getElementById('btnPlane').addEventListener('click', ()=> { STATE.ui.container='plane'; renderAll(); });
+document.getElementById('btnCar').addEventListener('click', ()=> { STATE.ui.container='car'; renderAll(); });
+
+// range tabs
+document.querySelectorAll('#rangeTabs .tab').forEach(btn => btn.addEventListener('click', (e)=>{
+  document.querySelectorAll('#rangeTabs .tab').forEach(x=>x.classList.remove('active'));
+  e.target.classList.add('active');
+  STATE.ui.chartRange = Number(e.target.dataset.range); renderAll();
+}));
+
+// quick container fill (keyboard shortcuts)
+window.addEventListener('keydown',(e)=>{
+  if (document.activeElement && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (e.key==='1') addEntryRaw(200, DRINKS[0].id);
+  if (e.key==='2') addEntryRaw(250, DRINKS[1].id);
+  if (e.key==='3') addEntryRaw(500, DRINKS[0].id);
+});
+
+// ---------- Google Drive integration (optional, client-side) ----------
+let gapiInited = false, gisInited=false, tokenClient;
+
+function initGapiClient(){
+  if (!CLIENT_ID || !API_KEY || CLIENT_ID.includes('YOUR_CLIENT_ID')) {
+    console.warn('Google Drive not configured. Put CLIENT_ID and API_KEY in the file to enable Drive sync.');
+    return;
+  }
+  const script = document.createElement('script'); script.src = "https://apis.google.com/js/api.js";
+  script.onload = ()=> {
+    gapi.load('client', async () => {
+      await gapi.client.init({ apiKey: API_KEY, discoveryDocs: DISCOVERY_DOCS });
+      gapiInited = true;
+      // build token client
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        callback: (resp) => { if (resp.error) { console.error(resp); alert('Drive auth failed'); } else { document.getElementById('authBtn').textContent = 'Signed in'; } }
+      });
+      document.getElementById('authBtn').onclick = () => { tokenClient.requestAccessToken(); };
+      document.getElementById('saveDriveBtn').onclick = saveToDrive;
+      document.getElementById('loadDriveBtn').onclick = loadFromDrive;
+    });
+  }; document.body.appendChild(script);
+
+  // load OAuth library
+  const s2 = document.createElement('script'); s2.src = "https://accounts.google.com/gsi/client"; document.body.appendChild(s2);
+}
+
+// find or create backup file name 'aquabuddy_backup.json'
+async function findBackupFile(){
+  if (!gapiInited) return null;
+  const q = "name = 'aquabuddy_backup.json' and trashed = false";
+  const res = await gapi.client.drive.files.list({ q, fields: "files(id,name,modifiedTime)" });
+  if (res.result.files && res.result.files.length) return res.result.files[0];
+  return null;
+}
+async function saveToDrive(){
+  if (!gapiInited){ alert('Drive not initialized (set CLIENT_ID/API_KEY)'); return; }
+  // get access token (gapi.client uses API key & tokenClient handles token)
+  try{
+    // ensure token
+    tokenClient.requestAccessToken({ prompt: '' });
+    const fileMeta = new Blob([JSON.stringify(STATE,null,2)], {type: 'application/json'});
+    const existing = await findBackupFile();
+    if (existing){
+      // update via patch with multipart
+      const boundary = '------------------------' + Date.now().toString(16);
+      let metadata = { name: existing.name };
+      const multipartRequestBody =
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+        JSON.stringify(metadata) + `\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n` +
+        JSON.stringify(STATE,null,2) + `\r\n--${boundary}--`;
+      const accessToken = google.accounts.oauth2.getTokenResponse().access_token;
+      const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`, {
+        method: 'PATCH',
+        headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'multipart/related; boundary=' + boundary },
+        body: multipartRequestBody
+      });
+      if (res.ok) alert('Saved to Drive ✅');
+      else alert('Drive save failed ❌');
+    } else {
+      // create
+      const accessToken = google.accounts.oauth2.getTokenResponse().access_token;
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify({name:'aquabuddy_backup.json'})], {type:'application/json'}));
+      form.append('file', new Blob([JSON.stringify(STATE,null,2)], {type:'application/json'}));
+      const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+        method: 'POST', headers: { 'Authorization': 'Bearer ' + accessToken }, body: form
+      });
+      if (res.ok) alert('Saved to Drive ✅'); else alert('Drive save failed ❌');
+    }
+  }catch(err){ console.error(err); alert('Drive error: see console'); }
+}
+
+async function loadFromDrive(){
+  if (!gapiInited){ alert('Drive not initialized (set CLIENT_ID/API_KEY)'); return; }
+  try{
+    tokenClient.requestAccessToken({ prompt: '' });
+    const existing = await findBackupFile();
+    if (!existing) { alert('No backup file found in Drive. Use Save to Drive first.'); return; }
+    const accessToken = google.accounts.oauth2.getTokenResponse().access_token;
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${existing.id}?alt=media`, {
+      headers: { 'Authorization': 'Bearer ' + accessToken }
+    });
+    const text = await res.text();
+    const data = JSON.parse(text);
+    STATE = data;
+    saveState(); renderAll(); alert('Loaded from Drive ✅');
+  }catch(err){ console.error(err); alert('Drive load error'); }
+}
+
+// ---------- init ----------
+loadState();
+document.getElementById('amountRange').value = 250;
+document.getElementById('rangeVal').textContent = '250 ml';
+populateDrinks();
+
+// hydrate profile fields
+document.getElementById('inpWeight').value = STATE.profile.weightKg ?? '';
+document.getElementById('inpAge').value = STATE.profile.age ?? '';
+document.getElementById('inpGender').value = STATE.profile.gender ?? 'unspecified';
+document.getElementById('inpActivity').value = STATE.profile.activity ?? 'none';
+document.getElementById('inpManualGoal').value = STATE.profile.manualGoal ?? '';
+
+renderAll();
+
+// attempt to init Drive client if keys are provided
+if (CLIENT_ID && API_KEY && !CLIENT_ID.includes('YOUR_CLIENT_ID')) initGapiClient();
+else {
+  // wire auth button to show quick steps
+  document.getElementById('authBtn').addEventListener('click', ()=> {
+    alert('Google Drive sync not configured. To enable, paste your CLIENT_ID & API_KEY into the HTML file near the top (see instructions).');
+  });
+  document.getElementById('saveDriveBtn').addEventListener('click', ()=> { alert('Drive not configured - use Export instead.'); });
+  document.getElementById('loadDriveBtn').addEventListener('click', ()=> { alert('Drive not configured - use Import instead.'); });
+}
+</script>
+</body>
+</html>
